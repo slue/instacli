@@ -200,7 +200,24 @@ test("insights stories: missing permission fails the whole command", async () =>
   const { out, exitCode } = await run("insights", "stories", "--json");
   assert.equal(exitCode, 1);
   assert.equal(out.error.code, "missing_permission");
+  assert.deepEqual(out.error.required_permissions, ["instagram_basic", "instagram_manage_insights"]);
   assert.equal(requested.length, 2);
+});
+
+test("insights stories --append: snapshots fetched before a fatal error are kept", async () => {
+  const file = path.join(HOME, "partial.jsonl");
+  let n = 0;
+  routes = [
+    (u) => (u.pathname === "/v27.0/1784/stories" ? { data: [{ id: "s1" }, { id: "s2" }] } : undefined),
+    (u) => (u.pathname.endsWith("/insights") && n++ === 0 ? { data: [{ name: "reach", values: [{ value: 7 }] }] } : undefined),
+    () => ({ error: { message: "(#4) Application request limit reached", code: 4, type: "OAuthException" } }),
+  ];
+  const { out, exitCode } = await run("insights", "stories", "--append", file, "--json");
+  assert.equal(exitCode, 1);
+  assert.equal(out.error.code, "rate_limited");
+  const lines = fs.readFileSync(file, "utf-8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].id, "s1");
 });
 
 test("discover: field expansion on graph.facebook.com and flat output", async () => {

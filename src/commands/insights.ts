@@ -4,7 +4,7 @@ import Table from "cli-table3";
 import fs from "fs";
 import { getInsights, getMe, getMediaMeta, getStories } from "../lib/api";
 import { Config, LoginType, getLoginType, loadConfig } from "../lib/config";
-import { toStructuredError, StructuredError } from "../lib/errors";
+import { CliError, toStructuredError, StructuredError } from "../lib/errors";
 import {
   ACCOUNT_METRICS,
   MEDIA_METRICS,
@@ -242,30 +242,36 @@ export function registerInsightsCommands(program: Command): void {
           | MediaSnapshot
           | { id: string; timestamp?: string; permalink?: string; error: StructuredError }
         > = [];
+        // Each snapshot is appended as soon as it is fetched: story metrics expire after 24 h,
+        // so a later failure (rate limit, token) must not take already-fetched numbers with it.
+        const record = (st: (typeof stories)[number]): void => {
+          stories.push(st);
+          if (o.append) {
+            fs.appendFileSync(
+              o.append,
+              JSON.stringify({ fetched_at: fetchedAt, account_id: config.ig_user_id, ...st }) + "\n"
+            );
+          }
+        };
         // Sequential on purpose: few stories, and it keeps rate-limit use predictable.
         for (const story of list) {
           try {
-            stories.push(await mediaSnapshot(config, story, "STORY", false, { metrics }));
+            record(await mediaSnapshot(config, story, "STORY", false, { metrics }));
           } catch (err) {
+            // Classified as media insights: the story LIST only needs basic access, the
+            // per-story metrics need the insights permission — name that one, not the list's.
             const error = toStructuredError(err, { feature: "media_insights", loginType });
             // Every story would fail the same way → fail the command as a whole.
             if (["missing_permission", "token_invalid", "rate_limited"].includes(error.code)) {
-              throw err;
+              throw new CliError(error);
             }
-            stories.push({
+            record({
               id: story.id,
               timestamp: story.timestamp,
               permalink: story.permalink,
               error,
             });
           }
-        }
-
-        if (o.append) {
-          const lines = stories
-            .map((st) => JSON.stringify({ fetched_at: fetchedAt, account_id: config.ig_user_id, ...st }))
-            .join("\n");
-          if (lines) fs.appendFileSync(o.append, lines + "\n");
         }
 
         const notices: Notice[] = [
