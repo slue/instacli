@@ -19,6 +19,21 @@ instacli uses **Unified Login by default**. The legacy Instagram Login is only a
 | Facebook Page | Not required | Not required |
 | Business portfolio | **Required** (app must be owned by one) | Not required |
 
+### Permissions per command
+
+| Command | Unified Login | Instagram Login |
+|---|---|---|
+| `me`, `media`, story list | `instagram_basic` | `instagram_business_basic` |
+| `post`, `story` | `instagram_content_publish` | `instagram_business_content_publish` |
+| `dm` | `instagram_manage_messages` | `instagram_business_manage_messages` |
+| `insights …` | `instagram_manage_insights` | `instagram_business_manage_insights` |
+| `discover` | `instagram_manage_insights` + `pages_read_engagement` (per Meta's Business Discovery reference, written for Facebook Login — unverified with a system-user token) | not available |
+
+Adding a permission later means editing the configuration **and** logging in again
+(`instacli auth setup`); an existing token does not gain it. `auth setup --legacy` only requests
+`instagram_business_basic,instagram_business_content_publish` — for insights on Instagram Login use a
+dashboard-generated token with `auth token --legacy`. Sources and open questions: [insights.md](insights.md).
+
 ## How instacli maps this
 
 - `instacli auth setup [--legacy] [--redirect-uri <uri>]` — interactive flow, Unified Login unless
@@ -26,7 +41,8 @@ instacli uses **Unified Login by default**. The legacy Instagram Login is only a
 - `instacli auth token [--legacy]` — paste a token generated in the dashboard (Unified Login unless `--legacy`).
 - Unified: after the token exchange instacli lists `/me/assigned_instagram_accounts` and lets you
   pick one; the `client_business_id` (from `/me?fields=client_business_id`) and `config_id` are stored too.
-- All API calls (`post`, `story`, `media`, `dm`, `me`) pick the host by `login_type`.
+- All API calls (`post`, `story`, `media`, `dm`, `me`, `insights`) pick the host by `login_type`.
+  `discover` exists only on `graph.facebook.com` and refuses to run with Instagram Login.
   Paths are identical (`/{ig-user-id}/media`, `/media_publish`, `/conversations`, `/messages`).
 - `auth refresh` only applies to Instagram Login. Unified tokens that never expire need no refresh;
   expiring ones require re-running `auth setup` (the SUAT management API needs `business_management`

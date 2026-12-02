@@ -1,0 +1,5 @@
+{"data":[
+ {"name":"views","period":"lifetime","values":[{"value":321}],"title":"Views","description":"…","id":"1790000/insights/views/lifetime"},
+ {"name":"reach","period":"lifetime","values":[{"value":200}],"title":"Reach","description":"…","id":"1790000/insights/reach/lifetime"},
+ {"name":"likes","period":"lifetime","values":[{"value":12}],"title":"Likes","description":"…","id":"1790000/insights/likes/lifetime"}
+]}
