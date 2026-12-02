@@ -232,6 +232,9 @@ export function registerInsightsCommands(program: Command): void {
         const metrics = parseList(o.metrics);
         const config = s.load();
         const loginType = getLoginType(config);
+        // Fail on a bad --append path BEFORE fetching: story metrics expire after 24 h, so a
+        // snapshot that was fetched but could not be written is lost for good.
+        if (o.append) fs.appendFileSync(o.append, "");
         const list = (await getStories(config)).data || [];
         const fetchedAt = new Date().toISOString();
 

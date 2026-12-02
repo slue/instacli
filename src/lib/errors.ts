@@ -106,8 +106,28 @@ function reauthAction(loginType: LoginType, permissions: string[]): string {
 
 const RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80002]);
 
-/** Map any thrown value to the stable structured error. */
+/**
+ * Strip credentials from any text that may end up in output. node-fetch puts the full request
+ * URL (with `access_token=` in the query) into its own error messages on network failures and
+ * non-JSON bodies, so every message is redacted before it leaves the CLI.
+ */
+export function redactSecrets(text: string): string {
+  return text.replace(/((?:access_token|client_secret|input_token)=)[^&\s"']+/gi, "$1[REDACTED]");
+}
+
+function redactStructured(e: StructuredError): StructuredError {
+  return JSON.parse(redactSecrets(JSON.stringify(e)));
+}
+
+/** Map any thrown value to the stable structured error (credentials redacted). */
 export function toStructuredError(
+  err: unknown,
+  ctx: { feature?: Feature; loginType?: LoginType } = {}
+): StructuredError {
+  return redactStructured(mapError(err, ctx));
+}
+
+function mapError(
   err: unknown,
   ctx: { feature?: Feature; loginType?: LoginType } = {}
 ): StructuredError {

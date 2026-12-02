@@ -30,6 +30,7 @@ const fakeFetch = async (input: string) => {
   requested.push(url);
   for (const r of routes) {
     const body = r(url);
+    if (body instanceof Error) throw body;
     if (body !== undefined) return { json: async () => body };
   }
   return { json: async () => ({ error: { message: `no stub for ${url.pathname}`, code: 1 } }) };
@@ -237,5 +238,22 @@ test("argument errors never reach the network", async () => {
   const { out, exitCode } = await run("insights", "account", "--days", "3", "--since", "2026-11-01", "--json");
   assert.equal(exitCode, 1);
   assert.equal(out.error.code, "invalid_argument");
+  assert.equal(requested.length, 0);
+});
+
+test("transport failure: node-fetch message with the request URL never leaks the token", async () => {
+  routes = [(u) => new Error(`request to ${u.toString()} failed, reason: getaddrinfo ENOTFOUND graph.facebook.com`)];
+  const { out, raw, exitCode } = await run("insights", "account", "--json");
+  assert.equal(exitCode, 1);
+  assert.equal(out.ok, false);
+  assert.ok(raw.includes("access_token=[REDACTED]"));
+  assert.ok(!raw.includes("TESTTOKEN"));
+});
+
+test("stories --append: unwritable path fails before any request", async () => {
+  routes = [() => ({ data: [] })];
+  const { out, exitCode } = await run("insights", "stories", "--append", path.join(HOME, "no-such-dir", "x.jsonl"), "--json");
+  assert.equal(exitCode, 1);
+  assert.equal(out.ok, false);
   assert.equal(requested.length, 0);
 });
