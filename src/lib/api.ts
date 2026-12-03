@@ -1,5 +1,6 @@
 import fetch from "node-fetch";
 import { Config, getLoginType } from "./config";
+import { MetaApiError } from "./errors";
 
 // Instagram API with Instagram Login (legacy) talks to graph.instagram.com,
 // Instagram API with Unified Login talks to graph.facebook.com.
@@ -14,7 +15,13 @@ function apiBase(config: Config): string {
 }
 
 interface ApiError {
-  error: { message: string; type: string; code: number };
+  error: {
+    message: string;
+    type: string;
+    code: number;
+    error_subcode?: number;
+    fbtrace_id?: string;
+  };
 }
 
 async function request(
@@ -27,7 +34,8 @@ async function request(
   });
   const data = await res.json();
   if ((data as ApiError).error) {
-    throw new Error((data as ApiError).error.message);
+    // MetaApiError extends Error with the same message, plus code/subcode/type.
+    throw new MetaApiError((data as ApiError).error);
   }
   return data;
 }
@@ -202,6 +210,60 @@ export async function deleteMedia(
 ): Promise<any> {
   const url = `${apiBase(config)}/${mediaId}?access_token=${encodeURIComponent(config.access_token)}`;
   return request(url, { method: "DELETE" });
+}
+
+// Insights / Stories / Business Discovery (read-only, see docs/insights.md)
+
+async function graphGet(
+  config: Config,
+  path: string,
+  params: Record<string, string>
+): Promise<any> {
+  const query = new URLSearchParams({ ...params, access_token: config.access_token });
+  return request(`${apiBase(config)}/${path}?${query}`);
+}
+
+/** GET /{ig-user-id}/insights or /{ig-media-id}/insights — same edge name on both nodes. */
+export async function getInsights(
+  config: Config,
+  nodeId: string,
+  params: Record<string, string>
+): Promise<{ data?: any[] }> {
+  return graphGet(config, `${nodeId}/insights`, params);
+}
+
+const MEDIA_META_FIELDS = "id,media_type,media_product_type,timestamp,permalink";
+
+/**
+ * Minimal media metadata to pick the metric set. `media_product_type` is
+ * documented as Facebook-Login-only, so on Instagram Login retry without it.
+ */
+export async function getMediaMeta(config: Config, mediaId: string): Promise<any> {
+  try {
+    return await graphGet(config, mediaId, { fields: MEDIA_META_FIELDS });
+  } catch (err) {
+    if (getLoginType(config) === "unified") throw err;
+    return graphGet(config, mediaId, { fields: "id,media_type,timestamp,permalink" });
+  }
+}
+
+/** Stories currently live (Meta: "only available for 24 hours"). */
+export async function getStories(config: Config): Promise<{ data?: any[] }> {
+  try {
+    return await graphGet(config, `${config.ig_user_id}/stories`, {
+      fields: MEDIA_META_FIELDS,
+    });
+  } catch (err) {
+    if (getLoginType(config) === "unified") throw err;
+    return graphGet(config, `${config.ig_user_id}/stories`, {
+      fields: "id,media_type,timestamp,permalink",
+    });
+  }
+}
+
+/** GET /{ig-user-id}?fields=business_discovery.username(x){…} — graph.facebook.com only. */
+export async function getBusinessDiscovery(config: Config, fields: string): Promise<any> {
+  return graphGet(config, config.ig_user_id, { fields });
 }
 
 // DM / Messaging endpoints

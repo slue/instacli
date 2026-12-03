@@ -1,0 +1,5 @@
+{"data":[
+ {"name":"reach","period":"day","title":"Reach","description":"…","total_value":{"value":224,"breakdowns":[{"dimension_keys":["media_product_type"],"results":[{"dimension_values":["CAROUSEL_CONTAINER"],"value":100},{"dimension_values":["POST"],"value":124}]}]},"id":"17841400000000000/insights/reach/day"},
+ {"name":"views","period":"day","title":"Views","description":"…","total_value":{"value":900},"id":"17841400000000000/insights/views/day"},
+ {"name":"likes","period":"day","title":"Likes","description":"…","total_value":{"value":0},"id":"17841400000000000/insights/likes/day"}
+]}

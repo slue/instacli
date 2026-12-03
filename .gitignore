@@ -3,3 +3,4 @@ dist/
 *.js.map
 *.d.ts
 !src/**/*.d.ts
+dist-test/

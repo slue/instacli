@@ -1,6 +1,6 @@
 # instacli
 
-Instagram CLI using the Meta Graph API. Post photos, carousels, reels and stories from your terminal.
+Instagram CLI using the Meta Graph API. Post photos, carousels, reels and stories from your terminal, and read insights.
 
 ## Setup
 
@@ -29,7 +29,8 @@ Dein Instagram Account muss ein **Business** oder **Creator** Account sein.
 
 1. **Use cases** -> **Manage messaging & content on Instagram** -> **Customize** -> **API setup with Unified login**
 2. **Create new configuration**:
-   - Permissions: `instagram_basic`, `instagram_content_publish` (für DMs zusätzlich `instagram_manage_messages`)
+   - Permissions: `instagram_basic`, `instagram_content_publish` (für DMs zusätzlich `instagram_manage_messages`,
+     für Insights `instagram_manage_insights` – Übersicht unter [Permissions je Funktion](#permissions-je-funktion))
    - Token-Ablauf: **Never**
 3. **Redirect URL**: `https://localhost/` -> **Save**
 4. **Configuration ID** notieren
@@ -75,7 +76,9 @@ INSTACLI_APP_SECRET=<SECRET> instacli auth token --app-id <APP_ID> --token <TOKE
 
 Nur für bestehende Apps mit **"Instagram API with Instagram Login"**: Instagram App ID/Secret unter
 **API setup with Instagram Login**, Redirect URI `https://localhost`, Permissions `instagram_business_basic`,
-`instagram_business_content_publish`, `instagram_business_manage_messages`. Dann:
+`instagram_business_content_publish`, `instagram_business_manage_messages` (für Insights zusätzlich
+`instagram_business_manage_insights`; `auth setup --legacy` fragt diese nicht an – dafür einen Token im
+Dashboard erzeugen und mit `auth token --legacy` setzen). Dann:
 
 ```bash
 instacli auth setup --legacy
@@ -123,7 +126,7 @@ instacli story video story.mp4
 instacli media ls
 instacli media ls --limit 20
 
-# Post-Details und Insights
+# Post-Details (Caption, Links, Likes, Kommentare) – Reichweite & Co. siehe "Insights"
 instacli media info <media-id>
 
 # Post löschen
@@ -136,6 +139,62 @@ instacli media delete <media-id>
 instacli me
 instacli me --json
 ```
+
+### Insights
+
+Braucht eine zusätzliche Permission (siehe Tabelle unten). Alle Befehle kennen `--json`.
+
+```bash
+# Account-Zahlen der letzten 7 Tage (Reichweite, Views, Interaktionen, ...)
+instacli insights account
+instacli insights account --days 30 --json
+instacli insights account --since 2026-11-01 --until 2026-11-15 --metrics reach,views
+instacli insights account --metrics reach --breakdown media_product_type
+instacli insights account --series --days 14          # Reichweite pro Tag
+
+# Ein Post, Reel oder eine Story – die passenden Metriken wählt instacli nach Medientyp
+instacli insights media <media-id>
+
+# Alle gerade laufenden Stories mit Zahlen
+instacli insights stories
+instacli insights stories --json --append ~/instagram/stories.jsonl   # für einen Cron, siehe unten
+
+# Demografie (ab 100 Followern)
+instacli insights audience --by country
+instacli insights audience --of engaged --by age
+```
+
+**Stories:** Meta liefert Story-Zahlen nur, solange die Story online ist (24 Stunden). Wer sie
+behalten will, lässt `insights stories --append <datei>` regelmäßig laufen (z. B. alle 6 Stunden);
+pro Lauf kommt je Story eine JSON-Zeile dazu, die letzte Zeile je Story-ID ist der Endstand.
+
+**Fehler:** Mit `--json` kommt auch ein Fehler als JSON auf stdout (`{"ok": false, "error": {"code": ...}}`,
+Exit-Code 1), z. B. `missing_permission` mit den fehlenden Permissions. Alle Codes, JSON-Formate und
+Quellen: [docs/insights.md](docs/insights.md).
+
+### Andere Accounts ansehen (Business Discovery)
+
+```bash
+# Follower, Post-Anzahl und die letzten Posts eines anderen Business-/Creator-Accounts
+instacli discover <username>
+instacli discover <username> --limit 25 --json
+```
+
+Nur mit Unified Login. Ob Meta das mit einem System-User-Token tatsächlich erlaubt, ist noch nicht
+live bestätigt (siehe [docs/insights.md](docs/insights.md), offene Fragen).
+
+### Permissions je Funktion
+
+| Funktion | Unified Login | Instagram Login (`--legacy`) |
+|---|---|---|
+| `me`, `media`, `insights stories` (Liste) | `instagram_basic` | `instagram_business_basic` |
+| `post`, `story` | `instagram_content_publish` | `instagram_business_content_publish` |
+| `dm` | `instagram_manage_messages` | `instagram_business_manage_messages` |
+| `insights account/media/stories/audience` | `instagram_manage_insights` | `instagram_business_manage_insights` |
+| `discover` | `instagram_manage_insights`, `pages_read_engagement` (laut Meta-Referenz, ungetestet) | nicht verfügbar |
+
+Eine Permission nachträglich ergänzen: in der Configuration (Unified) eintragen **und** neu einloggen
+(`instacli auth setup`) – ein bestehender Token bekommt sie nicht automatisch.
 
 ### Auth
 
